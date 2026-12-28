@@ -1,0 +1,6 @@
+R version 4.5.3 (2026-03-11)
+FLCore 2.6.35
+FLBRP 2.5.10
+FLSRTMB 1.1.7
+FLRef 1.14.1
+TMB 1.9.27
