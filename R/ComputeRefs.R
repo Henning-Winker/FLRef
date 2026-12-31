@@ -106,7 +106,7 @@ computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0
   
   ord = c("Fspr","Fb","F0.1","Fe40","Fmsy")[match(proxy,c("sprx","bx","f0.1","fe40","msy"))]
   Fbrp = Fbrp[-1]
-  Fbrp = Fbrp[match(rownames(Fbrp),ord)]
+  Fbrp = Fbrp[order(match(rownames(Fbrp),ord))] # same order as proxy
   }
   
   B0 = an(refpts(brp)["virgin","ssb"])
