@@ -6,6 +6,12 @@ import("FLBRP")
 import("FLasher")
 import("mse")
 import("FLSRTMB")
+importFrom("stats", "setNames")
+
+exportClasses(FLBRP2)
+export(FLBRP2)
+exportMethods(brp, catch, discards.n, landings, landings.n, rec, spr, spr0,
+  ssb, stock.n, ypr)
 
 export(computeFbrp)
 export(computeFbrps)

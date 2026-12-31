@@ -19,7 +19,8 @@ Depends:
 Imports:
   methods,
   ggplot2,
-  mvtnorm
+  mvtnorm,
+  RTMB
 Suggests:
   testthat (>= 3.0.0)
 Config/testthat/edition: 3
