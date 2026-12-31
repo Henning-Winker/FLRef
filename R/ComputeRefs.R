@@ -1,5 +1,17 @@
 
 #{{{
+# FLBRP() or FLBRP2() for the solver asked for. FLBRP has no depensation: it takes
+# bevholtDa as constant recruitment without a warning.
+.brpclass <- function(sr, solver=c("auto","FLBRP","FLBRP2")){
+  solver = match.arg(solver)
+  dep = isTRUE(SRModelName(model(sr))%in%c("bevholtDa","segregDa"))
+  if(solver=="FLBRP" & dep) stop("FLBRP cannot use depensation, use solver = 'FLBRP2'")
+  if(solver=="FLBRP2" | dep) return(FLBRP2)
+  return(FLBRP)
+}
+#}}}
+
+#{{{
 #' computeFbrp()
 #
 #' Computes biological reference points corresponding to the proxy Fbrp
@@ -27,16 +39,24 @@
 #' @param bpa Bpa can specified as absolute value
 #' @param bthresh Bthresh (GFCM) interchangeable use with Bpa
 #' @param fmax maximum Flim = max(Flim,fmax*Fbrp)
+#' @param solver "FLBRP", "FLBRP2" or "auto", which uses FLBRP2 for the models with
+#'   depensation (bevholtDa, segregDa) and FLBRP for all others. See \link{FLBRP2}. 
 #' @param verbose   
-#' @return brp object of class FLBRP with computed Fbrp reference points   
+#' @details Blim is raised to the lowest SSB that can be sustained if it is below: the
+#' breakpoint of segreg and segregDa, and b*(d-1)^(1/d) for bevholtDa with d > 1.
+#' @return brp object of class FLBRP, or FLBRP2, with computed Fbrp reference points   
 #' @export
 #' @examples
 #' data(ple4)
 #' srr = srrTMB(as.FLSR(ple4,model=rickerSV),spr0=spr0y(ple4))
 #' brp = computeFbrp(stock=ple4,sr=srr,proxy=c("sprx","f0.1"),blim=0.1,type="b0")
 #' ploteq(brp,obs=TRUE,refpts="msy")
+#' # with depensation
+#' dep = srrTMB(as.FLSR(ple4,model=bevholtDa),spr0=spr0y(ple4),d=1.5,d.est=FALSE)
+#' brpd = computeFbrp(stock=ple4,sr=dep,proxy=c("sprx","msy"))
+#' Fbrp(brpd)
 
-computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0","btgt","value"),btri="missing",bpa="missing",bthresh="missing",verbose=T,fmax=10, ...){
+computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0","btgt","value"),btri="missing",bpa="missing",bthresh="missing",verbose=T,fmax=10,solver=c("auto","FLBRP","FLBRP2"), ...){
   if(type[1]=="btrg") type="btgt"
   
   if(class(stock)=="FLStockR") stock = as(stock,"FLStock")
@@ -61,7 +81,14 @@ computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0
   
  
   type = type[1]
-  brp = brp(FLBRP(stock,sr, ...))
+  newbrp = .brpclass(sr,solver)
+  brp = brp(newbrp(stock,sr, ...))
+  if(is(brp,"FLBRP2") & dim(refpts(brp))[3]>1) stop("computeFbrp() can only use one iteration, use brp(FLBRP2(stock,sr)) for more")
+  # lowest SSB that can be sustained
+  bmin = 0
+  if(srmod=="segreg") bmin = sr@params[[2]]
+  if(is(brp,"FLBRP2")) bmin = .srr2[[srmod]]$smin(.input2(brp)$par)
+  bname = ifelse(srmod%in%c("segreg","segregDa"),"breakpoint","lowest sustainable SSB")
   
   if(is.numeric(proxy)){
     Fbrp = FLPar(Fref=proxy)
@@ -70,7 +97,7 @@ computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0
   
   Fbrp = FLPar(none=NA)
   if(c("sprx")%in%proxy){
-    pr = brp(FLBRP(stock)) # per-recruit
+    pr = brp(newbrp(stock)) # per-recruit
     Fbrp = rbind(Fbrp,FLPar(Fspr = refpts(pr+FLPar(Btgt=refpts(pr)["virgin","ssb"]*x*0.01))["Btgt","harvest"]))
     if(verbose)cat(paste0("Computing Fspr",x," with Btgt = Bspr",x),"\n")
   }
@@ -92,7 +119,7 @@ computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0
     if(SRModelName(model(sr))%in%c("mean")){
       if(verbose)cat(paste0("Warning: Fmsy = Fmax is not unambiguously defined for ",SRModelName(model(sr))," SR model","\n"))
       Fbrp = rbind(Fbrp,FLPar(Fmsy=refpts(brp)["msy","harvest"]))
-    } else if(SRModelName(model(sr))%in%c("segregA1","segreg")){  
+    } else if(SRModelName(model(sr))%in%c("segregA1","segreg") & !is(brp,"FLBRP2")){  
       flim = refpts(brp+FLPar(Blim=sr@params[[2]]))["Blim","harvest"]
       Fbrp = rbind(Fbrp,FLPar(Fmsy=min(flim,refpts(brp)["fmax","harvest"])))
       if(verbose)cat(paste0("Warning: Fmsy = min(Flim,Fmax) is not unambiguously defined for ",SRModelName(model(sr))," SR model","\n"))
@@ -115,20 +142,20 @@ computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0
   if(blim<=1 & type!="value"){
     if(type%in%c("b0")){
       Blim =an(refpts(brpf)["virgin","ssb"])*blim
-      if(srmod=="segreg"){
-        if(verbose & Blim<sr@params[[2]]) cat("\n",paste0(" Upward adjusted Blim to breakpoint  = ",round(sr@params[[2]],0)," of segreg"),"\n")
-        if(verbose & Blim>=sr@params[[2]]) cat("\n",paste0(" Blim = ",blim,"B0"),"\n")
-        Blim = max(Blim,sr@params[[2]])
+      if(bmin>0){
+        if(verbose & Blim<bmin) cat("\n",paste0(" Upward adjusted Blim to ",bname,"  = ",round(bmin,0)," of ",srmod),"\n")
+        if(verbose & Blim>=bmin) cat("\n",paste0(" Blim = ",blim,"B0"),"\n")
+        Blim = max(Blim,bmin)
         } else {
       if(verbose)cat("\n",paste0(" Blim = ",blim,"B0"),"\n")
         }
         }
     if(type%in%c("btgt")){
       Blim =an(refpts(brpf)[rownames(Fbrp)[1],"ssb"])*blim
-      if(srmod=="segreg"){
-        if(verbose & Blim<sr@params[[2]]) cat("\n",paste0(" Upward adjusted Blim to breakpoint  = ",round(sr@params[[2]],0)," of segreg"),"\n")
-        if(verbose & Blim>=sr@params[[2]]) cat("\n",paste0("Blim = ",blim," with Btgt corresponding to ", rownames(Fbrp)[1]),"\n")
-        Blim = max(Blim,sr@params[[2]])
+      if(bmin>0){
+        if(verbose & Blim<bmin) cat("\n",paste0(" Upward adjusted Blim to ",bname,"  = ",round(bmin,0)," of ",srmod),"\n")
+        if(verbose & Blim>=bmin) cat("\n",paste0("Blim = ",blim," with Btgt corresponding to ", rownames(Fbrp)[1]),"\n")
+        Blim = max(Blim,bmin)
       } else {
         if(verbose)cat("\n",paste0("Blim = ",blim," with Btgt corresponding to ", rownames(Fbrp)[1]),"\n")
       }
@@ -136,15 +163,13 @@ computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0
     }
   } else {
     Blim = blim
-    if(srmod=="segreg"){
-      if(verbose & Blim<sr@params[[2]]) cat("\n",paste0(" Upward adjusted Blim to breakpoint  = ",round(sr@params[[2]],0)," of segreg"),"\n")
-      if(verbose & Blim>=sr@params[[2]]) cat("\n",paste0("Blim as input value Blim = ",blim),"\n")
-      Blim = max(Blim,sr@params[[2]])
+    if(bmin>0){
+      if(verbose & Blim<bmin) cat("\n",paste0(" Upward adjusted Blim to ",bname,"  = ",round(bmin,0)," of ",srmod),"\n")
+      if(verbose & Blim>=bmin) cat("\n",paste0("Blim as input value Blim = ",blim),"\n")
+      Blim = max(Blim,bmin)
     } else {
       if(verbose)cat("\n",paste0("Blim as input value Blim = ",blim),"\n")
     }
-    
-    Blim = blim
   }
   
 
@@ -204,11 +229,12 @@ computeFbrp <- function(stock,sr='missing',proxy=NULL,x=NULL,blim=0.1,type=c("b0
 #' @param fmsy if TRUE, Fmsy is computed (not suggest for segreg or geomean sr) 
 #' @param f0.1 if TRUE, F0.1 is computed
 #' @param fmax maximum Flim = minfmax*Fbrp)
+#' @param solver "FLBRP", "FLBRP2" or "auto", see \link{computeFbrp}
 #' @param verbose   
 #' @return brp object of class FLBRP with computed Fbrp reference points   
 #' @export
 
-computeFbrps <- function(stock,sr="missing",proxy=c("sprx","bx","all"),fmsy=FALSE,f0.1=TRUE,fmax=5,verbose=T, ...){
+computeFbrps <- function(stock,sr="missing",proxy=c("sprx","bx","all"),fmsy=FALSE,f0.1=TRUE,fmax=5,verbose=T,solver=c("auto","FLBRP","FLBRP2"), ...){
   
     
     # use geomean sr if sr = NULL (only growth overfishing)
@@ -220,9 +246,11 @@ computeFbrps <- function(stock,sr="missing",proxy=c("sprx","bx","all"),fmsy=FALS
     
   proxy=proxy[1] 
  
-  brp = brp(FLBRP(stock,sr, ...))
+  newbrp = .brpclass(sr,solver)
+  brp = brp(newbrp(stock,sr, ...))
+  if(is(brp,"FLBRP2") & dim(refpts(brp))[3]>1) stop("computeFbrps() can only use one iteration, use brp(FLBRP2(stock,sr)) for more")
   if(proxy%in%c("sprx","all")){
-    pr = brp(FLBRP(stock)) # per-recruit
+    pr = brp(newbrp(stock)) # per-recruit
     Fsprs = FLPar(
       Fspr35 = an(refpts(pr+FLPar(Btgt=refpts(pr)["virgin","ssb"]*35*0.01))["Btgt","harvest"]),
       Fspr40 = an(refpts(pr+FLPar(Btgt=refpts(pr)["virgin","ssb"]*40*0.01))["Btgt","harvest"]),

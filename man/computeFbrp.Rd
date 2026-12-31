@@ -17,6 +17,7 @@ computeFbrp(
   bthresh = "missing",
   verbose = T,
   fmax = 10,
+  solver = c("auto", "FLBRP", "FLBRP2"),
   ...
 )
 }
@@ -53,17 +54,28 @@ computeFbrp(
 \item{bthresh}{Bthresh (GFCM) interchangeable use with Bpa}
 
 \item{fmax}{maximum Flim = max(Flim,fmax*Fbrp)}
+
+\item{solver}{"FLBRP", "FLBRP2" or "auto", which uses FLBRP2 for the models with
+depensation (bevholtDa, segregDa) and FLBRP for all others. See \link{FLBRP2}.}
 }
 \value{
-brp object of class FLBRP with computed Fbrp reference points
+brp object of class FLBRP, or FLBRP2, with computed Fbrp reference points
 }
 \description{
 computeFbrp()
 Computes biological reference points corresponding to the proxy Fbrp
+}
+\details{
+Blim is raised to the lowest SSB that can be sustained if it is below: the
+breakpoint of segreg and segregDa, and b*(d-1)^(1/d) for bevholtDa with d > 1.
 }
 \examples{
 data(ple4)
 srr = srrTMB(as.FLSR(ple4,model=rickerSV),spr0=spr0y(ple4))
 brp = computeFbrp(stock=ple4,sr=srr,proxy=c("sprx","f0.1"),blim=0.1,type="b0")
 ploteq(brp,obs=TRUE,refpts="msy")
+# with depensation
+dep = srrTMB(as.FLSR(ple4,model=bevholtDa),spr0=spr0y(ple4),d=1.5,d.est=FALSE)
+brpd = computeFbrp(stock=ple4,sr=dep,proxy=c("sprx","msy"))
+Fbrp(brpd)
 }

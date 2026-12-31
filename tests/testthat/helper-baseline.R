@@ -10,8 +10,10 @@ srs <- list(
   hs = FLSR(params = FLPar(a = 4.982736, b = 198907.9), model = segreg),
   gm = FLSR(params = FLPar(a = 991110), model = geomean))
 
-fbrp <- function(...) computeFbrp(ple4, ..., verbose = FALSE)
-fbrps <- function(...) computeFbrps(ple4, ..., verbose = FALSE)
+# The option lets test-computeFbrp-FLBRP2.R run the same cases with FLBRP2
+solver <- function() getOption("FLRef.test.solver", "auto")
+fbrp <- function(...) computeFbrp(ple4, ..., verbose = FALSE, solver = solver())
+fbrps <- function(...) computeFbrps(ple4, ..., verbose = FALSE, solver = solver())
 
 baseline_cases <- list(
   perrecruit = function() fbrp(),

@@ -1,4 +1,4 @@
-srs2 <- srs[c("bh", "ri", "hs")]
+srs2 <- srs
 
 test_that("ordinary models give the FLBRP reference points", {
   rows <- c("virgin", "msy", "f0.1", "fmax", "spr.30")
@@ -11,7 +11,7 @@ test_that("ordinary models give the FLBRP reference points", {
     now <- refpts(x)@.Data[rows, cols, 1]
     old <- refpts(y)@.Data[rows, cols, 1]
     expect_close(now, old, paste(i, outer(rows, cols, paste)))
-    if (i != "hs") expect_equal(c(refpts(x)["crash", "harvest"]),
+    if (i %in% c("bh", "ri")) expect_equal(c(refpts(x)["crash", "harvest"]),
       c(refpts(y)["crash", "harvest"]), tolerance = 1e-6)
   }
 })
@@ -154,9 +154,7 @@ test_that("srrTMB fits can be used, also segregDa", {
 })
 
 test_that("anything not implemented stops", {
-  expect_error(FLBRP2(ple4, srs$gm), "not available in FLBRP2")
   expect_error(FLBRP2(ple4, mksr(shepherd, a = 1, b = 1e5, c = 1)), "not available")
-  expect_error(FLBRP2(ple4), "'sr' is needed")
   expect_error(FLBRP2(ple4, mksr(bevholt, a = 1e6, b = 5e4, d = 1.5)), "no depensation")
   data(ple4sex, package = "FLCore")
   expect_error(FLBRP2(ple4sex, srs$bh), "one year, unit, season")

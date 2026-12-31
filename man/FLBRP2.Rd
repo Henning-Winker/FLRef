@@ -44,7 +44,8 @@ FLBRP2(object, sr, ...)
 \item{object}{An `FLStock`, `FLStockR` or `FLBRP`.}
 
 \item{sr}{Stock-recruit model: an `FLSR`, a `predictModel`, or a list with
-elements `model` and `params`. Can be left out if `object` contains one.}
+elements `model` and `params`. If left out, the one in `object` is used, or
+one recruit if there is none (per-recruit).}
 
 \item{...}{Passed on to `FLBRP()`, for example `nyears` or `fbar`.}
 
@@ -63,8 +64,8 @@ affected. Use `as(x, "FLBRP")` to go back to the original solver.
 \details{
 Prototype: one unit, one season and one area, with any number of iterations
 in the stock, in the stock-recruit parameters, or in both. The models are
-`bevholt`, `ricker`, `segreg`, `bevholtDa` and `segregDa`, with parameters as
-in FLCore. Anything else stops with an error.
+`bevholt`, `ricker`, `segreg`, `bevholtDa`, `segregDa` and constant recruitment
+(`geomean`), with parameters as in FLCore. Anything else stops with an error.
 }
 \section{Reference points}{
 

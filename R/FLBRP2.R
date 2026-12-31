@@ -20,8 +20,8 @@
 #'
 #' Prototype: one unit, one season and one area, with any number of iterations
 #' in the stock, in the stock-recruit parameters, or in both. The models are
-#' `bevholt`, `ricker`, `segreg`, `bevholtDa` and `segregDa`, with parameters as
-#' in FLCore. Anything else stops with an error.
+#' `bevholt`, `ricker`, `segreg`, `bevholtDa`, `segregDa` and constant recruitment
+#' (`geomean`), with parameters as in FLCore. Anything else stops with an error.
 #'
 #' @section Reference points:
 #' `msy` is the maximum of landings, as in FLBRP. For `segreg` it can lie at the
@@ -34,7 +34,8 @@
 #'
 #' @param object An `FLStock`, `FLStockR` or `FLBRP`.
 #' @param sr Stock-recruit model: an `FLSR`, a `predictModel`, or a list with
-#'   elements `model` and `params`. Can be left out if `object` contains one.
+#'   elements `model` and `params`. If left out, the one in `object` is used, or
+#'   one recruit if there is none (per-recruit).
 #' @param ... Passed on to `FLBRP()`, for example `nyears` or `fbar`.
 #' @return An object of class `FLBRP2`. Call `brp()` to calculate `refpts`.
 #' @name FLBRP2
@@ -64,7 +65,7 @@ FLBRP2 <- function(object, sr, ...) {
     else if (is(object, "FLBRP"))
       sr <- list(model = object@model, params = object@params)
     else
-      stop("'sr' is needed, FLBRP2 has no per-recruit model yet")
+      sr <- list(model = formula(rec ~ a), params = FLPar(1, params = "a"))
   }
 
   if (is(sr, "list")) {
@@ -147,7 +148,7 @@ FLBRP2 <- function(object, sr, ...) {
 
   # parameters
   pn <- dimnames(x@params)$params
-  need <- c("a", "b", if (model %in% c("bevholtDa", "segregDa")) "d")
+  need <- c("a", if (model != "mean") "b", if (model %in% c("bevholtDa", "segregDa")) "d")
   if (length(dim(x@params)) != 2 || !all(need %in% pn))
     stop(model, " needs parameters named ", paste(need, collapse = ", "))
   par <- lapply(setNames(need, need), function(i) c(x@params[i, ]))
@@ -231,6 +232,14 @@ FLBRP2 <- function(object, sr, ...) {
 #  spr:  phi at which ssb is the equilibrium, S / R(S)
 #  smin: lowest stable equilibrium SSB
 .srr2 <- list(
+
+  # constant recruitment, there is always an equilibrium
+  mean = list(
+    crit = function(p) 0 * p$a,
+    ssb = function(phi, p) p$a * phi,
+    dssb = function(phi, S, p) 1 / phi,
+    spr = function(S, p) S / p$a,
+    smin = function(p) 0 * p$a),
 
   bevholt = list(
     crit = function(p) p$b / p$a,

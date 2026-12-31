@@ -501,7 +501,7 @@ Fmmy <- function(brp,sigmaR=0.5,rho=0.0,nyears=100,iters=250,yrs.eval=NULL,range
 getF <- function(x){
   if(class(x)=="FLPar") y = an(x[[1]])
   if(class(x)=="list") y = an(x$params[[1]])
-  if(class(x)=="FLBRP") y = an(Fbrp(x)[[1]])
+  if(is(x,"FLBRP")) y = an(Fbrp(x)[[1]])
   return(y)
 }
 # }}}

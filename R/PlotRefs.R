@@ -34,7 +34,7 @@
 ploteq <- function(brps, refpts="missing", obs=FALSE,rel=FALSE,rpf=TRUE ,dashed=rpf,
                    colours="missing",panels=NULL, ncol=2){
             
-            if(class(brps)=="FLBRP") brps = FLBRPs(brps)
+            if(is(brps,"FLBRP")) brps = FLBRPs(brps)
             defaults = c("virgin","msy","crash","f0.1","fmax","spr.30","mey")
             cname= names(brps)
             if(rel & length(cname)>1) obs=FALSE
@@ -450,7 +450,7 @@ plotAdvice <- function(object,rpts="missing",type=NULL,yield=c("catch","landings
   rp = iterMedians(stks[[1]]@refpts)   
   }
   if(!missing(rpts)){
-  if(class(rpts) == "FLBRP"){
+  if(is(rpts,"FLBRP")){
   if(model(rpts)=="rec ~ a"){
     pr = TRUE
     brp = rpts
@@ -705,7 +705,7 @@ plotAR <- function(pars,ftgt = 1,btrigger="missing",bpa="missing",bthresh="missi
   metric="ssb"
   output="fbar"
   # define quantities
-  if(class(pars)=="FLBRP"){
+  if(is(pars,"FLBRP")){
     pars=Fbrp(pars)
   }
   

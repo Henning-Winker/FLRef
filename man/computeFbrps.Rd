@@ -13,6 +13,7 @@ computeFbrps(
   f0.1 = TRUE,
   fmax = 5,
   verbose = T,
+  solver = c("auto", "FLBRP", "FLBRP2"),
   ...
 )
 }
@@ -26,6 +27,8 @@ computeFbrps(
 \item{f0.1}{if TRUE, F0.1 is computed}
 
 \item{fmax}{maximum Flim = minfmax*Fbrp)}
+
+\item{solver}{"FLBRP", "FLBRP2" or "auto", see \link{computeFbrp}}
 
 \item{proxies}{choice of Fmsy proxies
 \itemize{
